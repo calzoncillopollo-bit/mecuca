@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reproductor Stream</title>
+    
+    <!-- HLS.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+		* {
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+}
+*{user-select:none;margin:0;padding:0;box-sizing:border-box;outline:none;user-select:none;}
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0e0e0e;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a2e 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            margin-top: 25px;
+            font-size: 16px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.8);
+            letter-spacing: 0.5px;
+        }
+        
+        .loading-channel {
+            margin-top: 10px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+        
+        /* Video Container */
+        .video-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        
+        /* Overlay Controls */
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(0,0,0,0.7) 0%,
+                rgba(0,0,0,0) 20%,
+                rgba(0,0,0,0) 80%,
+                rgba(0,0,0,0.9) 100%
+            );
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+        
+        .video-container:hover .video-overlay,
+        .video-container.show-controls .video-overlay {
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        /* Top Bar */
+        .top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .channel-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .channel-logo {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        
+        .channel-name {
+            font-size: 18px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .live-badge {
+            background: #e50914;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .quality-selector {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .quality-selector:hover {
+            background: rgba(0,0,0,0.8);
+            border-color: rgba(255,255,255,0.3);
+        }
+        
+        /* Center Play Button */
+        .center-play {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: rgba(255,255,255,0.95);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .center-play.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        .center-play:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            background: #fff;
+        }
+        
+        .center-play i {
+            font-size: 32px;
+            color: #000;
+            margin-left: 4px;
+        }
+        
+        /* Bottom Controls */
+        .bottom-controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 0 30px 20px;
+        }
+        
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            height: 5px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            cursor: pointer;
+            margin-bottom: 15px;
+            position: relative;
+            transition: height 0.2s ease;
+        }
+        
+        .progress-container:hover {
+            height: 8px;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            width: 0%;
+            position: relative;
+            transition: width 0.1s linear;
+        }
+        
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        
+        .progress-container:hover .progress-bar::after {
+            opacity: 1;
+        }
+        
+        /* Control Buttons */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .controls-left,
+        .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .control-btn {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+        }
+        
+        .control-btn:hover {
+            background: rgba(255,255,255,0.1);
+            transform: scale(1.1);
+        }
+        
+        .control-btn.play-pause {
+            font-size: 24px;
+        }
+        
+        .time-display {
+            font-size: 14px;
+            font-weight: 500;
+            color: rgba(255,255,255,0.9);
+            min-width: 100px;
+        }
+        
+        /* Volume Control */
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .volume-slider {
+            width: 0;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 10px;
+            cursor: pointer;
+            position: relative;
+            transition: width 0.3s ease;
+            overflow: hidden;
+        }
+        
+        .volume-control:hover .volume-slider {
+            width: 80px;
+        }
+        
+        .volume-bar {
+            height: 100%;
+            background: #fff;
+            border-radius: 10px;
+            width: 100%;
+        }
+        
+        /* Buffering Indicator */
+        .buffering {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+        }
+        
+        .buffering.show {
+            display: block;
+        }
+        
+        .buffering-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.2);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        /* Error Message */
+        .error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(229, 9, 20, 0.95);
+            padding: 30px 40px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 500px;
+            display: none;
+        }
+        
+        .error-message.show {
+            display: block;
+        }
+        
+        .error-message i {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .error-message h3 {
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+        
+        .error-message p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.8);
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .top-bar,
+            .bottom-controls {
+                padding: 15px 20px;
+            }
+            
+            .channel-name {
+                font-size: 14px;
+            }
+            
+            .quality-selector {
+                font-size: 12px;
+                padding: 6px 12px;
+            }
+            
+            .control-btn {
+                width: 36px;
+                height: 36px;
+                font-size: 18px;
+            }
+            
+            .time-display {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="spinner"></div>
+        <div class="loading-text">Cargando stream...</div>
+        <div class="loading-channel" id="loadingChannel"></div>
+    </div>
+    
+    <!-- Video Container -->
+    <div class="video-container" id="videoContainer">
+        <video id="video" playsinline></video>
+        
+        <!-- Overlay Controls -->
+        <div class="video-overlay">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="channel-info">
+                    <div class="channel-logo">
+                        <i class="fas fa-tv"></i>
+                    </div>
+                    <div>
+                        <div class="channel-name" id="channelName">STREAM</div>
+                        <div class="live-badge">● EN VIVO</div>
+                    </div>
+                </div>
+                <select class="quality-selector" id="qualitySelector">
+                    <option value="auto">Auto</option>
+                </select>
+            </div>
+            
+            <!-- Center Play Button -->
+            <div class="center-play" id="centerPlay">
+                <i class="fas fa-play"></i>
+            </div>
+            
+            <!-- Buffering Indicator -->
+            <div class="buffering" id="buffering">
+                <div class="buffering-spinner"></div>
+            </div>
+            
+            <!-- Error Message -->
+            <div class="error-message" id="errorMessage">
+                <i class="fas fa-exclamation-circle"></i>
+                <h3>Error al cargar el stream</h3>
+                <p id="errorText"></p>
+            </div>
+            
+            <!-- Bottom Controls -->
+            <div class="bottom-controls">
+                <!-- Progress Bar -->
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                
+                <!-- Controls -->
+                <div class="controls">
+                    <div class="controls-left">
+                        <button class="control-btn play-pause" id="playPauseBtn">
+                            <i class="fas fa-pause"></i>
+                        </button>
+                        <div class="volume-control">
+                            <button class="control-btn" id="volumeBtn">
+                                <i class="fas fa-volume-up"></i>
+                            </button>
+                            <div class="volume-slider" id="volumeSlider">
+                                <div class="volume-bar" id="volumeBar"></div>
+                            </div>
+                        </div>
+                        <div class="time-display" id="timeDisplay">
+                            <span id="currentTime">EN VIVO</span>
+                        </div>
+                    </div>
+                    
+                    <div class="controls-right">
+                        <button class="control-btn" id="fullscreenBtn">
+                            <i class="fas fa-expand"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ============================================================================
+        // CONFIGURACIÓN Y VARIABLES
+        // ============================================================================
+        
+        const video = document.getElementById('video');
+        const videoContainer = document.getElementById('videoContainer');
+        const loadingScreen = document.getElementById('loadingScreen');
+        const loadingChannel = document.getElementById('loadingChannel');
+        const channelName = document.getElementById('channelName');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const centerPlay = document.getElementById('centerPlay');
+        const progressBar = document.getElementById('progressBar');
+        const progressContainer = document.getElementById('progressContainer');
+        const volumeBtn = document.getElementById('volumeBtn');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeBar = document.getElementById('volumeBar');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const qualitySelector = document.getElementById('qualitySelector');
+        const buffering = document.getElementById('buffering');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const timeDisplay = document.getElementById('timeDisplay');
+        
+        let hls;
+        let hideControlsTimeout;
+        
+        // ============================================================================
+        // OBTENER PARÁMETROS DE URL
+        // ============================================================================
+        
+        function getUrlParameter(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+        
+        const channel = getUrlParameter('channel');
+        
+        if (!channel) {
+            showError('No se especificó un canal. Usa: ?channel=nombre_canal');
+        } else {
+            channelName.textContent = channel.toUpperCase();
+            loadingChannel.textContent = `Canal: ${channel}`;
+            initPlayer(channel);
+        }
+        
+        // ============================================================================
+        // INICIALIZAR REPRODUCTOR
+        // ============================================================================
+        
+        async function initPlayer(channel) {
+            try {
+                // Paso 1: Extraer M3U8
+                const extractResponse = await fetch(`extractor.php?channel=${encodeURIComponent(channel)}`);
+                const extractData = await extractResponse.json();
+                
+                if (!extractData.success) {
+                    throw new Error(extractData.error || 'No se pudo extraer el M3U8');
+                }
+                
+                const m3u8Url = extractData.url;
+                
+                // Paso 2: Construir URL del proxy
+                const proxyUrl = `proxy.php?url=${encodeURIComponent(m3u8Url)}`;
+                
+                // Paso 3: Inicializar HLS.js
+                if (Hls.isSupported()) {
+                    hls = new Hls({
+                        enableWorker: true,
+                        lowLatencyMode: true,
+                        backBufferLength: 90,
+                        maxBufferLength: 30,
+                        maxMaxBufferLength: 60,
+                        manifestLoadingTimeOut: 20000,
+                        manifestLoadingMaxRetry: 5,
+                        levelLoadingTimeOut: 20000,
+                        levelLoadingMaxRetry: 5,
+                        fragLoadingTimeOut: 20000,
+                        fragLoadingMaxRetry: 5
+                    });
+                    
+                    hls.loadSource(proxyUrl);
+                    hls.attachMedia(video);
+                    
+                    // Eventos HLS
+                    hls.on(Hls.Events.MANIFEST_PARSED, function(event, data) {
+                        console.log('Manifest cargado, niveles disponibles:', data.levels.length);
+                        
+                        // Poblar selector de calidad
+                        populateQualitySelector(data.levels);
+                        
+                        // Ocultar loading y reproducir
+                        loadingScreen.classList.add('hidden');
+                        
+                        // Intentar reproducir automáticamente
+                        const playPromise = video.play();
+                        
+                        if (playPromise !== undefined) {
+                            playPromise.then(() => {
+                                console.log('Reproducción automática iniciada');
+                            }).catch(error => {
+                                console.log('Reproducción automática bloqueada, mostrando botón');
+                                centerPlay.classList.add('show');
+                            });
+                        }
+                    });
+                    
+                    hls.on(Hls.Events.LEVEL_SWITCHED, function(event, data) {
+                        console.log('Calidad cambiada a nivel:', data.level);
+                    });
+                    
+                    hls.on(Hls.Events.ERROR, function(event, data) {
+                        console.error('HLS Error:', data);
+                        
+                        if (data.fatal) {
+                            switch(data.type) {
+                                case Hls.ErrorTypes.NETWORK_ERROR:
+                                    console.log('Error de red, intentando recuperar...');
+                                    hls.startLoad();
+                                    break;
+                                case Hls.ErrorTypes.MEDIA_ERROR:
+                                    console.log('Error de media, intentando recuperar...');
+                                    hls.recoverMediaError();
+                                    break;
+                                default:
+                                    showError('Error fatal al reproducir el stream');
+                                    break;
+                            }
+                        }
+                    });
+                    
+                } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                    // Soporte nativo HLS (Safari)
+                    video.src = proxyUrl;
+                    
+                    video.addEventListener('loadedmetadata', function() {
+                        loadingScreen.classList.add('hidden');
+                        video.play().catch(() => {
+                            centerPlay.classList.add('show');
+                        });
+                    });
+                } else {
+                    throw new Error('Tu navegador no soporta HLS');
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError(error.message);
+            }
+        }
+        
+        // ============================================================================
+        // SELECTOR DE CALIDAD
+        // ============================================================================
+        
+        function populateQualitySelector(levels) {
+            qualitySelector.innerHTML = '<option value="-1">Auto</option>';
+            
+            levels.forEach((level, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${level.height}p`;
+                qualitySelector.appendChild(option);
+            });
+        }
+        
+        qualitySelector.addEventListener('change', function() {
+            if (hls) {
+                hls.currentLevel = parseInt(this.value);
+            }
+        });
+        
+        // ============================================================================
+        // CONTROLES DE REPRODUCCIÓN
+        // ============================================================================
+        
+        // Play/Pause
+        playPauseBtn.addEventListener('click', togglePlayPause);
+        centerPlay.addEventListener('click', togglePlayPause);
+        video.addEventListener('click', togglePlayPause);
+        
+        function togglePlayPause() {
+            if (video.paused) {
+                video.play();
+                playPauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                centerPlay.classList.remove('show');
+            } else {
+                video.pause();
+                playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
+                centerPlay.classList.add('show');
+            }
+        }
+        
+        // Volumen
+        volumeBtn.addEventListener('click', toggleMute);
+        
+        function toggleMute() {
+            video.muted = !video.muted;
+            updateVolumeIcon();
+        }
+        
+        function updateVolumeIcon() {
+            const icon = volumeBtn.querySelector('i');
+            if (video.muted || video.volume === 0) {
+                icon.className = 'fas fa-volume-mute';
+            } else if (video.volume < 0.5) {
+                icon.className = 'fas fa-volume-down';
+            } else {
+                icon.className = 'fas fa-volume-up';
+            }
+        }
+        
+        volumeSlider.addEventListener('click', function(e) {
+            const rect = this.getBoundingClientRect();
+            const percent = (e.clientX - rect.left) / rect.width;
+            video.volume = percent;
+            video.muted = false;
+            volumeBar.style.width = (percent * 100) + '%';
+            updateVolumeIcon();
+        });
+        
+        video.addEventListener('volumechange', function() {
+            volumeBar.style.width = (video.volume * 100) + '%';
+            updateVolumeIcon();
+        });
+        
+        // Pantalla completa
+        fullscreenBtn.addEventListener('click', toggleFullscreen);
+        
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                videoContainer.requestFullscreen().catch(err => {
+                    console.error('Error al entrar en pantalla completa:', err);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+        
+        document.addEventListener('fullscreenchange', function() {
+            const icon = fullscreenBtn.querySelector('i');
+            if (document.fullscreenElement) {
+                icon.className = 'fas fa-compress';
+            } else {
+                icon.className = 'fas fa-expand';
+            }
+        });
+        
+        // ============================================================================
+        // EVENTOS DE VIDEO
+        // ============================================================================
+        
+        video.addEventListener('waiting', function() {
+            buffering.classList.add('show');
+        });
+        
+        video.addEventListener('playing', function() {
+            buffering.classList.remove('show');
+            centerPlay.classList.remove('show');
+        });
+        
+        video.addEventListener('pause', function() {
+            centerPlay.classList.add('show');
+        });
+        
+        // ============================================================================
+        // MOSTRAR/OCULTAR CONTROLES
+        // ============================================================================
+        
+        videoContainer.addEventListener('mousemove', showControls);
+        videoContainer.addEventListener('touchstart', showControls);
+        
+        function showControls() {
+            videoContainer.classList.add('show-controls');
+            clearTimeout(hideControlsTimeout);
+            
+            if (!video.paused) {
+                hideControlsTimeout = setTimeout(() => {
+                    videoContainer.classList.remove('show-controls');
+                }, 3000);
+            }
+        }
+        
+        // ============================================================================
+        // FUNCIÓN DE ERROR
+        // ============================================================================
+        
+        function showError(message) {
+            loadingScreen.classList.add('hidden');
+            errorText.textContent = message;
+            errorMessage.classList.add('show');
+        }
+        
+        // ============================================================================
+        // ATAJOS DE TECLADO
+        // ============================================================================
+        
+        document.addEventListener('keydown', function(e) {
+            switch(e.key) {
+                case ' ':
+                    e.preventDefault();
+                    togglePlayPause();
+                    break;
+                case 'f':
+                case 'F':
+                    toggleFullscreen();
+                    break;
+                case 'm':
+                case 'M':
+                    toggleMute();
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    video.volume = Math.min(1, video.volume + 0.1);
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    video.volume = Math.max(0, video.volume - 0.1);
+                    break;
+            }
+        });
+    </script>
+</body>
+<!-- MODO -->
+<script disable-devtool-auto src='https://cdn.jsdelivr.net/npm/disable-devtool'></script>
+</html>

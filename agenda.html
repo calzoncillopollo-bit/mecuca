@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda</title>
+    
+    <!-- Luxon para manejo de fechas -->
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Audiowide|Sofia|Trirong">
+    
+    <style>
+* {
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+}
+*{user-select:none;margin:0;padding:0;box-sizing:border-box;outline:none;user-select:none;}
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #000;
+            color: #fff;
+            min-height: 100vh;
+        }
+        
+        /* Header Fijo */
+        .header {
+            position: sticky;
+            top: 0;
+            background: #000;
+            z-index: 1000;
+            border-bottom: 3px solid #ff0000;
+            padding: 20px;
+        }
+        
+        .logo-link {
+            text-decoration: none;
+            display: block;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .logo {
+            font-family: 'Sofia';
+            font-size: 32px;
+            font-weight: 400;
+            background: linear-gradient(135deg, #00ff00 0%, #00cc00 50%, #009900 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 2px;
+            text-shadow: 0 0 30px rgba(0, 255, 0, 0.3);
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+        
+        .logo-link:hover .logo {
+            transform: scale(1.05);
+            letter-spacing: 3px;
+            text-shadow: 0 0 40px rgba(0, 255, 0, 0.5);
+        }
+        
+        .date-header {
+            font-family: 'Sofia';
+            background: #00ff00;
+            color: black;
+            text-align: center;
+            padding: 15px 20px;
+            font-size: 18px;
+            font-weight: 600;
+            border-radius: 8px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #333;
+            border-top-color: #ff0000;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Night Update Loader */
+        .night-update-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .night-update-overlay.active {
+            display: flex;
+        }
+        
+        .night-update-content {
+            text-align: center;
+            padding: 40px;
+            max-width: 500px;
+        }
+        
+        .night-update-icon {
+            font-size: 80px;
+            color: #ff0000;
+            margin-bottom: 30px;
+            animation: pulse-icon 2s infinite;
+        }
+        
+        @keyframes pulse-icon {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        
+        .night-update-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 15px;
+            letter-spacing: 1px;
+        }
+        
+        .night-update-date {
+            font-size: 20px;
+            color: #00ff00;
+            font-weight: 600;
+            margin-bottom: 30px;
+            display: none;
+        }
+        
+        .night-update-date.show {
+            display: block;
+        }
+        
+        .night-update-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #222;
+            border-top-color: #ff0000;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        .night-update-text {
+            font-size: 16px;
+            color: #999;
+            line-height: 1.6;
+        }
+        
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* Event Item */
+        .event-item {
+            background: #111;
+            border: 1px solid #222;
+            border-left: 4px solid #ff0000;
+            margin-bottom: 15px;
+            padding: 20px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .event-item:hover {
+            background: #1a1a1a;
+            border-left-width: 6px;
+            transform: translateX(5px);
+            box-shadow: 0 5px 20px rgba(255, 0, 0, 0.2);
+        }
+        
+        /* Estados */
+        .event-item.live {
+            border-left-color: #00ff00;
+            background: linear-gradient(90deg, rgba(0,255,0,0.05) 0%, #111 100%);
+        }
+        
+        .event-item.finished {
+            border-left-color: #666;
+            background: #0a0a0a;
+            opacity: 0.6;
+        }
+        
+        .event-item.next {
+            border-left-color: #ff9900;
+        }
+        
+        .event-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .event-time {
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+            min-width: 60px;
+        }
+        
+        .event-icon {
+            width: 40px;
+            height: 40px;
+            background: #ff0000;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        
+        .event-item.live .event-icon {
+            background: #00ff00;
+            color: #000;
+        }
+        
+        .event-item.finished .event-icon {
+            background: #666;
+        }
+        
+        .event-item.next .event-icon {
+            background: #ff9900;
+        }
+        
+        .event-title {
+            flex: 1;
+            font-size: 16px;
+            font-weight: 500;
+            line-height: 1.4;
+            color: #fff;
+        }
+        
+        .event-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #222;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .event-channel {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #999;
+            font-size: 14px;
+        }
+        
+        .channel-icon {
+            color: #ff0000;
+        }
+        
+        /* Status Badges */
+        .status-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .status-badge.live {
+            background: #00ff00;
+            color: #000;
+            animation: pulse-badge 2s infinite;
+        }
+        
+        .status-badge.next {
+            background: #ff9900;
+            color: #000;
+        }
+        
+        .status-badge.finished {
+            background: #666;
+            color: #fff;
+        }
+        
+        @keyframes pulse-badge {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .status-icon {
+            font-size: 10px;
+        }
+        
+        .watch-btn {
+            background: #ff0000;
+            color: #fff;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .watch-btn:hover {
+            background: #cc0000;
+            transform: scale(1.05);
+        }
+        
+        .watch-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .watch-btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: #666;
+        }
+        
+        .empty-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .empty-state h3 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #999;
+        }
+        
+        .empty-state p {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        /* Date Divider */
+        .date-divider {
+            margin: 30px 0 20px;
+            padding: 12px 20px;
+            background: #1a1a1a;
+            border-left: 4px solid #ff0000;
+            border-radius: 6px;
+        }
+        
+        .date-divider h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        
+        .date-divider p {
+            font-size: 13px;
+            color: #999;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .logo {
+                font-size: 26px;
+            }
+            
+            .date-header {
+                font-size: 16px;
+                padding: 12px 15px;
+            }
+            
+            .container {
+                padding: 15px;
+            }
+            
+            .event-item {
+                padding: 15px;
+            }
+            
+            .event-header {
+                gap: 10px;
+            }
+            
+            .event-time {
+                font-size: 18px;
+                min-width: 50px;
+            }
+            
+            .event-icon {
+                width: 35px;
+                height: 35px;
+                font-size: 16px;
+            }
+            
+            .event-title {
+                font-size: 14px;
+            }
+            
+            .event-footer {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .watch-btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .night-update-icon {
+                font-size: 60px;
+            }
+            
+            .night-update-title {
+                font-size: 22px;
+            }
+            
+            .night-update-date {
+                font-size: 18px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .header {
+                padding: 15px;
+            }
+            
+            .logo {
+                font-size: 22px;
+                letter-spacing: 1px;
+            }
+            
+            .date-header {
+                font-size: 14px;
+                padding: 10px;
+            }
+            
+            .event-time {
+                font-size: 16px;
+            }
+            
+            .event-title {
+                font-size: 13px;
+            }
+            
+            .night-update-content {
+                padding: 30px 20px;
+            }
+            
+            .night-update-icon {
+                font-size: 50px;
+            }
+            
+            .night-update-title {
+                font-size: 20px;
+            }
+            
+            .night-update-date {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- Night Update Overlay -->
+    <div class="night-update-overlay" id="nightUpdateOverlay">
+        <div class="night-update-content">
+            <div class="night-update-icon">
+                <i class="fas fa-sync-alt fa-spin"></i>
+            </div>
+            <div class="night-update-title">Actualizando Agenda</div>
+            <div class="night-update-date" id="nightUpdateDate"></div>
+            <div class="night-update-spinner"></div>
+            <div class="night-update-text">
+                Preparando los eventos deportivos del día.<br>
+                Por favor espera un momento...
+            </div>
+        </div>
+    </div>
+    
+    <!-- Header Fijo -->
+    <div class="header">
+        <a href="https://kissrojo.net" class="logo-link">
+            <div class="logo">Canchita-TV</div>
+        </a>
+        <div class="date-header" id="dateHeader">
+            Agenda - Cargando...
+        </div>
+    </div>
+    
+    <!-- Loading -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Cargando eventos deportivos...</p>
+    </div>
+    
+    <!-- Container -->
+    <div class="container" id="container"></div>
+    
+    <script>
+        // ============================================================================
+        // CONFIGURACIÓN
+        // ============================================================================
+        
+        const JSON_URL = 'get_agenda.php';
+        const DateTime = luxon.DateTime;
+        let allEvents = [];
+        let nightUpdateCheckInterval = null;
+        let autoRefreshInterval = null;
+        
+        // ============================================================================
+        // INICIALIZAR
+        // ============================================================================
+        
+        async function init() {
+            try {
+                console.log('Cargando eventos desde:', JSON_URL);
+                
+                const response = await fetch(`${JSON_URL}?nocache=${Date.now()}`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.message || 'Error desconocido');
+                }
+                
+                console.log('Eventos cargados:', data.length);
+                
+                // Procesar eventos con estados
+                allEvents = processEvents(data);
+                
+                // Verificar si debe mostrar el loader nocturno
+                if (shouldShowNightUpdate(allEvents)) {
+                    showNightUpdateLoader();
+                    startAutoRefresh();
+                    return;
+                }
+                
+                // Ocultar night update si estaba visible
+                hideNightUpdateLoader();
+                
+                // Ocultar loading
+                document.getElementById('loading').style.display = 'none';
+                
+                // Actualizar fecha del header
+                updateDateHeader();
+                
+                // Renderizar eventos
+                renderEvents();
+                
+            } catch (error) {
+                console.error('Error al cargar eventos:', error);
+                document.getElementById('loading').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon"><i class="fas fa-exclamation-circle"></i></div>
+                        <h3>Error al cargar eventos</h3>
+                        <p>${error.message}</p>
+                        <button onclick="location.reload()" class="watch-btn" style="margin: 20px auto 0;">
+                            <i class="fas fa-redo"></i> Reintentar
+                        </button>
+                    </div>
+                `;
+            }
+        }
+        
+        // ============================================================================
+        // VERIFICAR SI DEBE MOSTRAR LOADER NOCTURNO
+        // ============================================================================
+        
+        function shouldShowNightUpdate(events) {
+            const now = DateTime.local();
+            const currentHour = now.hour;
+            
+            // Solo entre 12:00 AM y 5:59 AM
+            if (currentHour < 0 || currentHour >= 6) {
+                return false;
+            }
+            
+            // Verificar si hay eventos
+            if (events.length === 0) {
+                return true;
+            }
+            
+            // Verificar si todos los eventos están finalizados
+            const allFinished = events.every(event => event.status === 'finalizado');
+            
+            return allFinished;
+        }
+        
+        // ============================================================================
+        // AUTO-REFRESH DURANTE LOADER NOCTURNO
+        // ============================================================================
+        
+        function startAutoRefresh() {
+            console.log('🔄 Iniciando auto-refresh cada 30 segundos...');
+            
+            // Limpiar intervalo anterior si existe
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+            }
+            
+            // Verificar cada 30 segundos
+            autoRefreshInterval = setInterval(async () => {
+                console.log('🔍 Verificando actualización del JSON...');
+                
+                try {
+                    const response = await fetch(`${JSON_URL}?nocache=${Date.now()}`, {
+                        method: 'GET',
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    });
+                    
+                    if (!response.ok) {
+                        console.error('Error al verificar actualización');
+                        return;
+                    }
+                    
+                    const data = await response.json();
+                    
+                    if (data.error) {
+                        console.error('Error en JSON:', data.message);
+                        return;
+                    }
+                    
+                    // Procesar eventos
+                    const newEvents = processEvents(data);
+                    
+                    // Verificar si hay eventos del día siguiente
+                    const hasNextDayEvents = checkForNextDayEvents(newEvents);
+                    
+                    if (hasNextDayEvents) {
+                        console.log('✅ JSON actualizado con eventos del día siguiente');
+                        clearInterval(autoRefreshInterval);
+                        location.reload();
+                    } else {
+                        console.log('⏳ Aún no hay eventos del día siguiente');
+                    }
+                    
+                } catch (error) {
+                    console.error('Error en auto-refresh:', error);
+                }
+            }, 30000); // 30 segundos
+        }
+        
+        // ============================================================================
+        // VERIFICAR EVENTOS DEL DÍA SIGUIENTE
+        // ============================================================================
+        
+        function checkForNextDayEvents(events) {
+            if (events.length === 0) {
+                return false;
+            }
+            
+            const now = DateTime.local();
+            const tomorrow = now.plus({ days: 1 }).startOf('day');
+            
+            // Verificar si hay al menos un evento del día siguiente
+            const hasNextDay = events.some(event => {
+                const eventDate = DateTime.fromISO(event.date, { zone: "America/Lima" });
+                return eventDate >= tomorrow;
+            });
+            
+            return hasNextDay;
+        }
+        
+        // ============================================================================
+        // MOSTRAR/OCULTAR LOADER NOCTURNO
+        // ============================================================================
+        
+        function showNightUpdateLoader() {
+            const overlay = document.getElementById('nightUpdateOverlay');
+            const dateElement = document.getElementById('nightUpdateDate');
+            
+            // NO mostrar la fecha, solo el loader
+            dateElement.classList.remove('show');
+            
+            overlay.classList.add('active');
+            
+            // Ocultar loading y container
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('container').style.display = 'none';
+            
+            console.log('🌙 Modo actualización nocturna activado');
+            console.log('📅 Fecha oculta hasta que se actualice el JSON');
+        }
+        
+        function hideNightUpdateLoader() {
+            const overlay = document.getElementById('nightUpdateOverlay');
+            overlay.classList.remove('active');
+            
+            // Detener auto-refresh si está activo
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+                autoRefreshInterval = null;
+            }
+            
+            // Mostrar container
+            document.getElementById('container').style.display = 'block';
+        }
+        
+        // ============================================================================
+        // PROCESAR EVENTOS CON ESTADOS
+        // ============================================================================
+        
+        function processEvents(events) {
+            const processedEvents = [];
+            
+            events.forEach(event => {
+                // Validar que tenga link
+                if (!event.link || event.link.trim() === '') return;
+                
+                // Combinar fecha y hora
+                const eventDateTimeISO = `${event.date}T${event.time}`;
+                
+                // Convertir a zona local (America/Lima)
+                const eventDateTime = DateTime.fromISO(eventDateTimeISO, { zone: "America/Lima" }).toLocal();
+                const now = DateTime.local();
+                
+                // Guardar la hora formateada para mostrar
+                event.time = eventDateTime.toFormat("HH:mm");
+                
+                const minutesUntilEvent = eventDateTime.diff(now, 'minutes').values.minutes;
+                
+                // Determinar el estado
+                if (minutesUntilEvent > -130 && eventDateTime < now) {
+                    event.status = 'en vivo';
+                } else if (minutesUntilEvent <= -130) {
+                    event.status = 'finalizado';
+                } else {
+                    event.status = 'pronto';
+                }
+                
+                processedEvents.push(event);
+            });
+            
+            // Ordenar por hora
+            processedEvents.sort((a, b) => a.time.localeCompare(b.time));
+            
+            // Ordenar por status: en vivo, pronto, finalizado
+            processedEvents.sort((a, b) => {
+                if (a.status === 'en vivo' && b.status !== 'en vivo') return -1;
+                if (a.status !== 'en vivo' && b.status === 'en vivo') return 1;
+                if (a.status === 'pronto' && b.status !== 'pronto') return -1;
+                if (a.status !== 'pronto' && b.status === 'pronto') return 1;
+                return 0;
+            });
+            
+            return processedEvents;
+        }
+        
+        // ============================================================================
+        // ACTUALIZAR FECHA DEL HEADER
+        // ============================================================================
+        
+        function updateDateHeader() {
+            const now = DateTime.local();
+            const dateStr = now.toFormat('d \'de\' MMMM \'de\' yyyy', { locale: 'es' });
+            
+            document.getElementById('dateHeader').textContent = `Agenda - ${dateStr}`;
+        }
+        
+        // ============================================================================
+        // RENDERIZAR EVENTOS
+        // ============================================================================
+        
+        function renderEvents() {
+            const container = document.getElementById('container');
+            container.innerHTML = '';
+            
+            if (allEvents.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon"><i class="fas fa-calendar-times"></i></div>
+                        <h3>No hay eventos disponibles</h3>
+                        <p>No se encontraron eventos deportivos</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Agrupar por fecha
+            const eventsByDate = groupByDate(allEvents);
+            
+            // Renderizar por fecha
+            Object.keys(eventsByDate).sort().forEach(date => {
+                // Date divider
+                const dateDivider = document.createElement('div');
+                dateDivider.className = 'date-divider';
+                
+                const liveCount = eventsByDate[date].filter(e => e.status === 'en vivo').length;
+                const nextCount = eventsByDate[date].filter(e => e.status === 'pronto').length;
+                const finishedCount = eventsByDate[date].filter(e => e.status === 'finalizado').length;
+                
+                dateDivider.innerHTML = `
+                    <h2>${formatDate(date)}</h2>
+                    <p>
+                        ${liveCount > 0 ? `<span style="color: #00ff00;">🔴 ${liveCount} en vivo</span> • ` : ''}
+                        ${nextCount > 0 ? `<span style="color: #ff9900;">⏰ ${nextCount} próximos</span> • ` : ''}
+                        ${finishedCount > 0 ? `<span style="color: #666;">✓ ${finishedCount} finalizados</span>` : ''}
+                    </p>
+                `;
+                container.appendChild(dateDivider);
+                
+                // Events
+                eventsByDate[date].forEach(event => {
+                    const item = createEventItem(event);
+                    container.appendChild(item);
+                });
+            });
+        }
+        
+        // ============================================================================
+        // CREAR ITEM DE EVENTO
+        // ============================================================================
+        
+        function createEventItem(event) {
+            const item = document.createElement('div');
+            item.className = `event-item ${event.status === 'en vivo' ? 'live' : event.status === 'finalizado' ? 'finished' : 'next'}`;
+            
+            const channelName = extractChannelName(event.link);
+            
+            // Iconos según estado
+            const statusIcons = {
+                'en vivo': 'fa-circle',
+                'pronto': 'fa-clock',
+                'finalizado': 'fa-check-circle'
+            };
+            
+            const statusLabels = {
+                'en vivo': 'EN VIVO',
+                'pronto': 'Pronto',
+                'finalizado': 'Finalizado'
+            };
+            
+            const statusClasses = {
+                'en vivo': 'live',
+                'pronto': 'next',
+                'finalizado': 'finished'
+            };
+            
+            item.innerHTML = `
+                <div class="event-header">
+                    <div class="event-time">${event.time}</div>
+                    <div class="event-icon">
+                        <i class="fas ${getCategoryIcon(event.category)}"></i>
+                    </div>
+                    <div class="event-title">
+                        <strong>${event.category}:</strong> ${event.title}
+                    </div>
+                    <div class="status-badge ${statusClasses[event.status]}">
+                        <i class="fas ${statusIcons[event.status]} status-icon"></i>
+                        ${statusLabels[event.status]}
+                    </div>
+                </div>
+                
+                <div class="event-footer">
+                    <div class="event-channel">
+                        <i class="fas fa-tv channel-icon"></i>
+                        <span>${channelName}</span>
+                    </div>
+                    <button class="watch-btn" onclick="watchEvent('${channelName}')" ${event.status === 'finalizado' ? 'disabled' : ''}>
+                        <i class="fas fa-play"></i>
+                        ${event.status === 'finalizado' ? 'Finalizado' : 'Ver Ahora'}
+                    </button>
+                </div>
+            `;
+            
+            return item;
+        }
+        
+        // ============================================================================
+        // FUNCIONES AUXILIARES
+        // ============================================================================
+        
+        function groupByDate(events) {
+            const grouped = {};
+            
+            events.forEach(event => {
+                if (!grouped[event.date]) {
+                    grouped[event.date] = [];
+                }
+                grouped[event.date].push(event);
+            });
+            
+            return grouped;
+        }
+        
+        function formatDate(dateStr) {
+            const date = DateTime.fromISO(dateStr, { zone: "America/Lima" });
+            const now = DateTime.local();
+            
+            if (date.hasSame(now, 'day')) {
+                return 'Hoy - ' + date.toFormat('d \'de\' MMMM', { locale: 'es' });
+            } else if (date.hasSame(now.plus({ days: 1 }), 'day')) {
+                return 'Mañana - ' + date.toFormat('d \'de\' MMMM', { locale: 'es' });
+            } else {
+                return date.toFormat('EEEE, d \'de\' MMMM', { locale: 'es' });
+            }
+        }
+        
+        function getCategoryIcon(category) {
+            const icons = {
+                'Fútbol': 'fa-futbol',
+                'Baloncesto': 'fa-basketball-ball',
+                'Tenis': 'fa-table-tennis',
+                'Béisbol': 'fa-baseball-ball',
+                'Fútbol Americano': 'fa-football-ball',
+                'Hockey': 'fa-hockey-puck',
+                'Voleibol': 'fa-volleyball-ball',
+                'Rugby': 'fa-football-ball',
+                'Golf': 'fa-golf-ball',
+                'Boxeo': 'fa-fist-raised',
+                'MMA': 'fa-fist-raised',
+                'UFC': 'fa-fist-raised',
+                'WWE': 'fa-fist-raised',
+                'Ciclismo': 'fa-bicycle',
+                'Automovilismo': 'fa-car',
+                'F1': 'fa-car',
+                'MotoGP': 'fa-motorcycle',
+                'Natación': 'fa-swimmer',
+                'Atletismo': 'fa-running'
+            };
+            
+            return icons[category] || 'fa-trophy';
+        }
+        
+        function extractChannelName(link) {
+            const match = link.match(/channel=([^&]+)/);
+            return match ? match[1] : 'Canal';
+        }
+        
+        function watchEvent(channel) {
+            window.location.href = `reproductor.html?channel=${encodeURIComponent(channel)}`;
+        }
+        
+        // ============================================================================
+        // INICIAR APLICACIÓN
+        // ============================================================================
+        
+        init();
+    </script>
+</body>
+</html>
